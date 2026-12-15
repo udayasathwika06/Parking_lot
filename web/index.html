@@ -1,0 +1,269 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>SmartPark — Parking Lot Management</title>
+    <link rel="stylesheet" href="/styles.css">
+</head>
+<body>
+    <header class="topbar">
+        <div class="topbar-inner">
+            <div class="brand">
+                <div class="brand-logo" aria-hidden="true">P</div>
+                <div>
+                    <h1>SmartPark</h1>
+                    <p class="subtitle">Multi-Floor Parking Lot Management System</p>
+                </div>
+            </div>
+            <div class="topbar-actions">
+                <div class="rate-pills" id="ratePills" aria-label="Hourly parking rates">
+                    <span class="rate-pill">Motorcycle: $2/hr</span>
+                    <span class="rate-pill">Car: $5/hr</span>
+                    <span class="rate-pill">Truck: $8/hr</span>
+                </div>
+                <button type="button" class="btn btn-ghost btn-sm" id="refreshBtn" title="Refresh live data">Refresh</button>
+                <button type="button" class="btn btn-danger-outline btn-sm" id="resetLotBtn">Reset Lot</button>
+            </div>
+        </div>
+    </header>
+
+    <main class="container">
+        <div id="toast" class="toast hidden" role="status" aria-live="polite"></div>
+
+        <!-- KPI Summary -->
+        <section class="kpi-grid" aria-label="Parking lot statistics">
+            <article class="kpi-card">
+                <span class="kpi-label">Total Slots</span>
+                <strong class="kpi-value" id="kpiTotal">—</strong>
+                <span class="kpi-sub">Across Floor 1 &amp; Floor 2</span>
+            </article>
+            <article class="kpi-card kpi-available">
+                <span class="kpi-label">Available Now</span>
+                <strong class="kpi-value" id="kpiAvailable">—</strong>
+                <span class="kpi-sub" id="kpiTypeAvailability">Bike: — · Car: — · Truck: —</span>
+            </article>
+            <article class="kpi-card kpi-occupied">
+                <span class="kpi-label">Occupied</span>
+                <strong class="kpi-value" id="kpiOccupied">—</strong>
+                <span class="kpi-sub" id="kpiOccupancy">Occupancy: —%</span>
+            </article>
+            <article class="kpi-card kpi-revenue">
+                <span class="kpi-label">Total Revenue</span>
+                <strong class="kpi-value" id="kpiRevenue">$0.00</strong>
+                <span class="kpi-sub" id="kpiCompleted">0 completed check-outs</span>
+            </article>
+        </section>
+
+        <div class="workspace-grid">
+            <!-- Left Panel: Entry & Exit Forms -->
+            <aside class="control-column">
+                <section class="card">
+                    <div class="card-header">
+                        <h2>Park Vehicle (Entry)</h2>
+                        <span class="badge badge-green">Check-In</span>
+                    </div>
+                    <form id="parkForm" class="form-stack">
+                        <div class="field">
+                            <label for="plateInput">License Plate <span class="req">*</span></label>
+                            <input
+                                type="text"
+                                id="plateInput"
+                                name="plateNumber"
+                                placeholder="e.g. KA-01-AB-1234"
+                                maxlength="15"
+                                autocomplete="off"
+                                required
+                            >
+                        </div>
+
+                        <div class="field">
+                            <label>Vehicle Type <span class="req">*</span></label>
+                            <div class="vehicle-selector" id="vehicleSelector" role="radiogroup" aria-label="Vehicle type">
+                                <button type="button" class="vehicle-btn" data-type="MOTORCYCLE">
+                                    <span class="v-name">Motorcycle</span>
+                                    <span class="v-rate">$2/hr</span>
+                                </button>
+                                <button type="button" class="vehicle-btn active" data-type="CAR">
+                                    <span class="v-name">Car</span>
+                                    <span class="v-rate">$5/hr</span>
+                                </button>
+                                <button type="button" class="vehicle-btn" data-type="TRUCK">
+                                    <span class="v-name">Truck</span>
+                                    <span class="v-rate">$8/hr</span>
+                                </button>
+                            </div>
+                        </div>
+
+                        <div class="form-row">
+                            <div class="field">
+                                <label for="driverInput">Driver Name <span class="opt">(optional)</span></label>
+                                <input
+                                    type="text"
+                                    id="driverInput"
+                                    name="driverName"
+                                    placeholder="e.g. Alex"
+                                    maxlength="40"
+                                    autocomplete="off"
+                                >
+                            </div>
+                            <div class="field">
+                                <label for="floorSelect">Preferred Floor</label>
+                                <select id="floorSelect" name="preferredFloor">
+                                    <option value="">Auto (Nearest)</option>
+                                    <option value="1">Floor 1</option>
+                                    <option value="2">Floor 2</option>
+                                </select>
+                            </div>
+                        </div>
+
+                        <div class="selected-slot-box" id="selectedSlotBox">
+                            <div>
+                                <span class="slot-box-label">Slot Assignment</span>
+                                <strong id="selectedSlotText">Auto-assign best available slot</strong>
+                            </div>
+                            <button type="button" class="btn btn-ghost btn-xs hidden" id="clearSlotBtn">Clear</button>
+                        </div>
+
+                        <button type="submit" class="btn btn-primary btn-block" id="parkSubmitBtn">
+                            Assign Slot &amp; Issue Ticket
+                        </button>
+                    </form>
+                </section>
+
+                <section class="card">
+                    <div class="card-header">
+                        <h2>Vehicle Exit &amp; Billing</h2>
+                        <span class="badge badge-blue">Check-Out</span>
+                    </div>
+                    <form id="exitForm" class="form-stack">
+                        <div class="field">
+                            <label for="exitInput">Ticket ID or License Plate <span class="req">*</span></label>
+                            <input
+                                type="text"
+                                id="exitInput"
+                                name="identifier"
+                                placeholder="e.g. TKT-1001 or KA-01-AB-1234"
+                                autocomplete="off"
+                                required
+                            >
+                        </div>
+                        <p class="help-text">Tip: Click any occupied slot or row in Active Vehicles to check out in one click.</p>
+                        <button type="submit" class="btn btn-dark btn-block">Calculate Fee &amp; Check Out</button>
+                    </form>
+                </section>
+            </aside>
+
+            <!-- Right Panel: Live Parking Grid & Records -->
+            <section class="main-column">
+                <section class="card">
+                    <div class="card-header map-header">
+                        <div>
+                            <h2>Live Parking Map</h2>
+                            <p class="card-desc">Click an available slot to pre-select it, or an occupied slot to view/check out.</p>
+                        </div>
+                        <div class="legend">
+                            <span class="legend-item"><i class="dot dot-free"></i> Available</span>
+                            <span class="legend-item"><i class="dot dot-busy"></i> Occupied</span>
+                            <span class="legend-item"><i class="dot dot-selected"></i> Selected</span>
+                        </div>
+                    </div>
+
+                    <div class="filters-bar">
+                        <input
+                            type="search"
+                            id="searchInput"
+                            placeholder="Search plate, ticket ID, or slot..."
+                            aria-label="Search slots or vehicles"
+                        >
+                        <select id="filterFloor" aria-label="Filter by floor">
+                            <option value="ALL">All Floors</option>
+                            <option value="1">Floor 1</option>
+                            <option value="2">Floor 2</option>
+                        </select>
+                        <select id="filterType" aria-label="Filter by slot type">
+                            <option value="ALL">All Slot Types</option>
+                            <option value="BIKE">Bike Slots</option>
+                            <option value="CAR">Car Slots</option>
+                            <option value="LARGE">Large Slots</option>
+                        </select>
+                        <select id="filterStatus" aria-label="Filter by status">
+                            <option value="ALL">All Statuses</option>
+                            <option value="AVAILABLE">Available Only</option>
+                            <option value="OCCUPIED">Occupied Only</option>
+                        </select>
+                    </div>
+
+                    <div id="parkingMap" class="parking-map"></div>
+                </section>
+
+                <section class="card">
+                    <div class="tabs-bar">
+                        <div class="tabs" role="tablist">
+                            <button type="button" class="tab-btn active" data-tab="active" role="tab" aria-selected="true">
+                                Active Vehicles (<span id="activeTabCount">0</span>)
+                            </button>
+                            <button type="button" class="tab-btn" data-tab="history" role="tab" aria-selected="false">
+                                Completed History (<span id="historyTabCount">0</span>)
+                            </button>
+                        </div>
+                    </div>
+
+                    <div id="activeTabPanel" class="tab-panel">
+                        <div class="table-wrap">
+                            <table>
+                                <thead>
+                                    <tr>
+                                        <th>Ticket</th>
+                                        <th>Plate</th>
+                                        <th>Type</th>
+                                        <th>Slot</th>
+                                        <th>Entry Time</th>
+                                        <th>Est. Fee</th>
+                                        <th>Action</th>
+                                    </tr>
+                                </thead>
+                                <tbody id="activeTableBody"></tbody>
+                            </table>
+                        </div>
+                    </div>
+
+                    <div id="historyTabPanel" class="tab-panel hidden">
+                        <div class="table-wrap">
+                            <table>
+                                <thead>
+                                    <tr>
+                                        <th>Ticket</th>
+                                        <th>Plate</th>
+                                        <th>Type</th>
+                                        <th>Slot</th>
+                                        <th>Duration</th>
+                                        <th>Billed</th>
+                                        <th>Fee Paid</th>
+                                    </tr>
+                                </thead>
+                                <tbody id="historyTableBody"></tbody>
+                            </table>
+                        </div>
+                    </div>
+                </section>
+            </section>
+        </div>
+    </main>
+
+    <!-- Ticket / Receipt / Slot Modal -->
+    <div id="modalOverlay" class="modal-overlay hidden" role="dialog" aria-modal="true" aria-labelledby="modalTitle">
+        <div class="modal">
+            <div class="modal-header">
+                <h3 id="modalTitle">Parking Ticket</h3>
+                <button type="button" class="modal-close" id="modalCloseBtn" aria-label="Close modal">&times;</button>
+            </div>
+            <div class="modal-body" id="modalBody"></div>
+            <div class="modal-footer" id="modalFooter"></div>
+        </div>
+    </div>
+
+    <script src="/app.js"></script>
+</body>
+</html>
+
